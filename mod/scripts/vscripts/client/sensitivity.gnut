@@ -1,0 +1,186 @@
+untyped
+
+global function PawsSens_Init
+
+struct
+{
+	bool monitorStarted = false
+	entity localPlayer = null
+	string activeProfile = ""
+	float activeHip = 0.0
+	float activeAds = 0.0
+	bool hasActiveValues = false
+} file
+
+void function PawsSens_Log( string message )
+{
+	printt( "[paws.senschanger] " + message )
+}
+
+void function PawsSens_InitializeProfiles()
+{
+	if ( GetConVarInt( "paws_sens_initialized" ) != 0 )
+		return
+
+	float hip = GetConVarFloat( "mouse_sensitivity" )
+	float ads = GetConVarFloat( "mouse_sensitivity_zoomed" )
+	SetConVarFloat( "paws_sens_original_hip", hip )
+	SetConVarFloat( "paws_sens_original_ads", ads )
+	SetConVarFloat( "paws_sens_pilot_hip", hip )
+	SetConVarFloat( "paws_sens_pilot_ads", ads )
+	SetConVarFloat( "paws_sens_titan_hip", hip )
+	SetConVarFloat( "paws_sens_titan_ads", ads )
+
+	foreach ( string titan in [ "ion", "scorch", "northstar", "ronin", "tone", "legion", "monarch" ] )
+	{
+		SetConVarFloat( "paws_sens_" + titan + "_hip", hip )
+		SetConVarFloat( "paws_sens_" + titan + "_ads", ads )
+	}
+
+	SetConVarInt( "paws_sens_initialized", 1 )
+	PawsSens_Log( "seeded profiles from native sensitivity hip=" + hip + " ads=" + ads )
+}
+
+void function PawsSens_RestoreOriginalSensitivity()
+{
+	if ( GetConVarInt( "paws_sens_initialized" ) == 0 )
+		return
+
+	float hip = GetConVarFloat( "paws_sens_original_hip" )
+	float ads = GetConVarFloat( "paws_sens_original_ads" )
+	if ( GetConVarFloat( "mouse_sensitivity" ) != hip )
+		SetConVarFloat( "mouse_sensitivity", hip )
+	if ( GetConVarFloat( "mouse_sensitivity_zoomed" ) != ads )
+		SetConVarFloat( "mouse_sensitivity_zoomed", ads )
+
+	if ( file.activeProfile != "" )
+	{
+		PawsSens_Log( "restored native sensitivity after leaving profile " + file.activeProfile )
+		file.activeProfile = ""
+		file.hasActiveValues = false
+	}
+}
+
+void function PawsSens_SetSensitivity( float hip, float ads )
+{
+	if ( GetConVarFloat( "mouse_sensitivity" ) != hip )
+		SetConVarFloat( "mouse_sensitivity", hip )
+	if ( GetConVarFloat( "mouse_sensitivity_zoomed" ) != ads )
+		SetConVarFloat( "mouse_sensitivity_zoomed", ads )
+}
+
+bool function PawsSens_IsSupportedTitan( string titan )
+{
+	return titan == "ion" || titan == "scorch" || titan == "northstar" || titan == "ronin" || titan == "tone" || titan == "legion" || titan == "monarch"
+}
+
+void function PawsSens_ApplyForPlayer( entity player )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return
+
+	float hip
+	float ads
+	string profile
+	if ( !player.IsTitan() )
+	{
+		hip = GetConVarFloat( "paws_sens_pilot_hip" )
+		ads = GetConVarFloat( "paws_sens_pilot_ads" )
+		profile = "pilot"
+	}
+	else
+	{
+		string titan = GetTitanCharacterName( player )
+		if ( titan == "vanguard" )
+			titan = "monarch"
+
+		if ( PawsSens_IsSupportedTitan( titan ) && GetConVarInt( "paws_sens_" + titan + "_override" ) != 0 )
+		{
+			hip = GetConVarFloat( "paws_sens_" + titan + "_hip" )
+			ads = GetConVarFloat( "paws_sens_" + titan + "_ads" )
+			profile = titan + " override"
+		}
+		else
+		{
+			hip = GetConVarFloat( "paws_sens_titan_hip" )
+			ads = GetConVarFloat( "paws_sens_titan_ads" )
+			profile = "global titan (" + titan + ")"
+		}
+	}
+
+	PawsSens_SetSensitivity( hip, ads )
+	if ( file.activeProfile != profile || !file.hasActiveValues || file.activeHip != hip || file.activeAds != ads )
+	{
+		float actualHip = GetConVarFloat( "mouse_sensitivity" )
+		float actualAds = GetConVarFloat( "mouse_sensitivity_zoomed" )
+		PawsSens_Log( "applied " + profile + " requested hip=" + hip + " ads=" + ads + " actual hip=" + actualHip + " ads=" + actualAds )
+		file.activeProfile = profile
+		file.activeHip = hip
+		file.activeAds = ads
+		file.hasActiveValues = true
+	}
+}
+
+void function PawsSens_OnLocalPlayerSpawned( entity player )
+{
+	if ( player != GetLocalClientPlayer() )
+		return
+
+	file.localPlayer = player
+	PawsSens_Log( "local player spawned" )
+	PawsSens_ApplyForPlayer( player )
+}
+
+void function PawsSens_OnPlayerDisconnected( entity player )
+{
+	if ( player != file.localPlayer )
+		return
+
+	PawsSens_Log( "local player disconnected" )
+	PawsSens_RestoreOriginalSensitivity()
+	file.localPlayer = null
+}
+
+void function PawsSens_Monitor()
+{
+	OnThreadEnd(
+		function()
+		{
+			PawsSens_RestoreOriginalSensitivity()
+		}
+	)
+
+	while ( true )
+	{
+		if ( IsLobby() || !IsConnected() )
+		{
+			PawsSens_RestoreOriginalSensitivity()
+		}
+		else
+		{
+			entity player = GetLocalClientPlayer()
+			if ( IsValid( player ) && IsAlive( player ) )
+			{
+				file.localPlayer = player
+				PawsSens_ApplyForPlayer( player )
+			}
+		}
+
+		wait 0.1
+	}
+}
+
+void function PawsSens_Init()
+{
+	PawsSens_Log( "client initialized" )
+	PawsSens_InitializeProfiles()
+	AddCallback_LocalClientPlayerSpawned( PawsSens_OnLocalPlayerSpawned )
+	AddCallback_OnPlayerDisconnected( PawsSens_OnPlayerDisconnected )
+
+	if ( !file.monitorStarted )
+	{
+		file.monitorStarted = true
+		PawsSens_Log( "starting sensitivity monitor" )
+		thread PawsSens_Monitor()
+	}
+}

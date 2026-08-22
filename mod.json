@@ -1,0 +1,58 @@
+{
+	"Name": "paws.senschanger",
+	"Description": "Per-Pilot and per-Titan mouse sensitivity settings.",
+	"Version": "1.0.1",
+	"LoadPriority": 1,
+	"RequiredOnClient": false,
+	"Dependencies": {
+		"PLAYER_HAS_MOD_SETTINGS": "Mod Settings"
+	},
+	"ConVars": [
+		{ "Name": "paws_sens_initialized", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_original_hip", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_original_ads", "DefaultValue": "0", "Flags": 16777216 },
+
+		{ "Name": "paws_sens_pilot_hip", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_pilot_ads", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_titan_hip", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_titan_ads", "DefaultValue": "0", "Flags": 16777216 },
+
+		{ "Name": "paws_sens_ion_override", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_ion_hip", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_ion_ads", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_scorch_override", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_scorch_hip", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_scorch_ads", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_northstar_override", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_northstar_hip", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_northstar_ads", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_ronin_override", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_ronin_hip", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_ronin_ads", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_tone_override", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_tone_hip", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_tone_ads", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_legion_override", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_legion_hip", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_legion_ads", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_monarch_override", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_monarch_hip", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_monarch_ads", "DefaultValue": "0", "Flags": 16777216 }
+	],
+	"Scripts": [
+		{
+			"Path": "ui/sensitivity_settings.nut",
+			"RunOn": "UI",
+			"UICallback": {
+				"Before": "PawsSens_AddModSettings"
+			}
+		},
+		{
+			"Path": "client/sensitivity.gnut",
+			"RunOn": "CLIENT",
+			"ClientCallback": {
+				"After": "PawsSens_Init"
+			}
+		}
+	]
+}
