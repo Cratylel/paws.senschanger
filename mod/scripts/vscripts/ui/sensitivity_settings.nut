@@ -41,6 +41,7 @@ void function PawsSens_AddModSettings()
 
 	ModSettings_AddModTitle( "Per-Titan Sensitivity" )
 	ModSettings_AddModCategory( "Global Sensitivity" )
+	ModSettings_AddEnumSetting( "paws_sens_ignore_stun", "Ignore Stun Sensitivity Reduction", [ "Disabled", "Enabled" ] )
 	ModSettings_AddSetting( "paws_sens_pilot_hip", "Pilot Sensitivity", "float" )
 	ModSettings_AddSetting( "paws_sens_pilot_ads", "Pilot ADS Sensitivity", "float" )
 	ModSettings_AddSetting( "paws_sens_titan_hip", "Global Titan Sensitivity", "float" )

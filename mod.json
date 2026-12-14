@@ -11,6 +11,7 @@
 		{ "Name": "paws_sens_initialized", "DefaultValue": "0", "Flags": 16777216 },
 		{ "Name": "paws_sens_original_hip", "DefaultValue": "0", "Flags": 16777216 },
 		{ "Name": "paws_sens_original_ads", "DefaultValue": "0", "Flags": 16777216 },
+		{ "Name": "paws_sens_ignore_stun", "DefaultValue": "1", "Flags": 16777216 },
 
 		{ "Name": "paws_sens_pilot_hip", "DefaultValue": "0", "Flags": 16777216 },
 		{ "Name": "paws_sens_pilot_ads", "DefaultValue": "0", "Flags": 16777216 },

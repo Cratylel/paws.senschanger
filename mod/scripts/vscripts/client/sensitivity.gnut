@@ -10,6 +10,9 @@ struct
 	float activeHip = 0.0
 	float activeAds = 0.0
 	bool hasActiveValues = false
+	float titanEmpUntil = 0.0
+	bool stunActive = false
+	bool compensating = false
 } file
 
 void function PawsSens_Log( string message )
@@ -41,8 +44,16 @@ void function PawsSens_InitializeProfiles()
 	PawsSens_Log( "seeded profiles from native sensitivity hip=" + hip + " ads=" + ads )
 }
 
+void function PawsSens_ResetStun()
+{
+	file.compensating = false
+	file.titanEmpUntil = 0.0
+	file.stunActive = false
+}
+
 void function PawsSens_RestoreOriginalSensitivity()
 {
+	PawsSens_ResetStun()
 	if ( GetConVarInt( "paws_sens_initialized" ) == 0 )
 		return
 
@@ -67,6 +78,64 @@ void function PawsSens_SetSensitivity( float hip, float ads )
 		SetConVarFloat( "mouse_sensitivity", hip )
 	if ( GetConVarFloat( "mouse_sensitivity_zoomed" ) != ads )
 		SetConVarFloat( "mouse_sensitivity_zoomed", ads )
+}
+
+// Titans get a cockpit signal instead of the Pilot EMP status. Cores can
+// also apply turn_slow, so only compensate during the EMP window.
+void function PawsSens_WatchTitanEMP( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	while ( true )
+	{
+		player.WaitSignal( "TitanEMP_Internal" )
+		if ( player == GetLocalClientPlayer() && !IsWatchingKillReplay() )
+			file.titanEmpUntil = Time() + EMP_GRENADE_PILOT_SCREEN_EFFECTS_DURATION_MAX
+	}
+}
+
+float function PawsSens_StunScale( entity player )
+{
+	entity target = player
+	if ( player.IsTitan() )
+	{
+		if ( Time() >= file.titanEmpUntil )
+		{
+			file.stunActive = false
+			return 1.0
+		}
+		target = player.GetTitanSoul()
+		if ( !IsValid( target ) )
+			return 1.0
+	}
+	else
+	{
+		if ( file.titanEmpUntil > 0.0 )
+		{
+			file.titanEmpUntil = 0.0
+			file.stunActive = false
+		}
+		// The Pilot screen effect can end before the turn slowdown fades.
+		if ( StatusEffect_Get( player, eStatusEffect.emp ) > 0.0 )
+			file.stunActive = true
+		if ( !file.stunActive )
+			return 1.0
+	}
+
+	float slow = StatusEffect_Get( target, eStatusEffect.turn_slow )
+	if ( slow <= 0.0 )
+	{
+		// The cockpit signal can arrive before the replicated slowdown.
+		if ( file.stunActive )
+			file.titanEmpUntil = 0.0
+		file.stunActive = false
+		return 1.0
+	}
+
+	file.stunActive = true
+	// Native mouse input is multiplied by max(0, 1 - 2 * turn_slow).
+	if ( slow >= 0.5 || GetConVarInt( "paws_sens_ignore_stun" ) == 0 )
+		return 1.0
+	return 1.0 / (1.0 - 2.0 * slow)
 }
 
 bool function PawsSens_IsSupportedTitan( string titan )
@@ -108,9 +177,9 @@ void function PawsSens_ApplyForPlayer( entity player )
 		}
 	}
 
-	PawsSens_SetSensitivity( hip, ads )
 	if ( file.activeProfile != profile || !file.hasActiveValues || file.activeHip != hip || file.activeAds != ads )
 	{
+		PawsSens_SetSensitivity( hip, ads )
 		float actualHip = GetConVarFloat( "mouse_sensitivity" )
 		float actualAds = GetConVarFloat( "mouse_sensitivity_zoomed" )
 		PawsSens_Log( "applied " + profile + " requested hip=" + hip + " ads=" + ads + " actual hip=" + actualHip + " ads=" + actualAds )
@@ -121,12 +190,22 @@ void function PawsSens_ApplyForPlayer( entity player )
 	}
 }
 
+void function PawsSens_TrackPlayer( entity player )
+{
+	if ( player == file.localPlayer )
+		return
+
+	file.localPlayer = player
+	PawsSens_ResetStun()
+	thread PawsSens_WatchTitanEMP( player )
+}
+
 void function PawsSens_OnLocalPlayerSpawned( entity player )
 {
 	if ( player != GetLocalClientPlayer() )
 		return
 
-	file.localPlayer = player
+	PawsSens_TrackPlayer( player )
 	PawsSens_Log( "local player spawned" )
 	PawsSens_ApplyForPlayer( player )
 }
@@ -150,23 +229,45 @@ void function PawsSens_Monitor()
 		}
 	)
 
+	float nextProfileCheck = 0.0
 	while ( true )
 	{
 		if ( IsLobby() || !IsConnected() )
 		{
 			PawsSens_RestoreOriginalSensitivity()
+			wait 0.1
+			continue
+		}
+
+		entity player = GetLocalClientPlayer()
+		if ( IsValid( player ) && IsAlive( player ) )
+		{
+			if ( player != file.localPlayer )
+			{
+				PawsSens_TrackPlayer( player )
+				nextProfileCheck = 0.0
+			}
+
+			bool refresh = Time() >= nextProfileCheck
+			if ( refresh )
+			{
+				PawsSens_ApplyForPlayer( player )
+				nextProfileCheck = Time() + 0.1
+			}
+
+			float scale = PawsSens_StunScale( player )
+			if ( refresh || scale != 1.0 || file.compensating )
+				PawsSens_SetSensitivity( min( 20.0, file.activeHip * scale ), min( 20.0, file.activeAds * scale ) )
+			file.compensating = scale != 1.0
 		}
 		else
 		{
-			entity player = GetLocalClientPlayer()
-			if ( IsValid( player ) && IsAlive( player ) )
-			{
-				file.localPlayer = player
-				PawsSens_ApplyForPlayer( player )
-			}
+			if ( file.compensating )
+				PawsSens_SetSensitivity( file.activeHip, file.activeAds )
+			PawsSens_ResetStun()
 		}
 
-		wait 0.1
+		WaitFrame()
 	}
 }
 
